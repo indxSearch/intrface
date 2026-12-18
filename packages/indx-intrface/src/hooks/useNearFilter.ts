@@ -22,9 +22,11 @@ export interface NearFilterPanelProps {
   places?: NearPlace[];
   /** The drawing of the circle, with the page's results as dots, once a point is chosen. Default on. */
   showMap?: boolean;
-  /** An outline of the area under the drawing: the water as rings of [latitude, longitude], and place
-   *  names. The page's own; none by default. */
-  outline?: { water?: [number, number][][]; labels?: { text: string; latitude: number; longitude: number }[] };
+  /** The land and water under the drawing. Left out: Natural Earth's coast and lakes at 1:50m (public
+   *  domain), loaded the first time a map is drawn; a coast to a few kilometres, for 25 km and up.
+   *  An outline of the page's own: the water as rings of [latitude, longitude], a ring inside another a
+   *  hole (an island), and place names. `false`: the circle and the results alone. */
+  outline?: { water?: [number, number][][]; labels?: { text: string; latitude: number; longitude: number }[] } | false;
   /** How "Near me" reads once chosen. Default "you". */
   youLabel?: string;
   showActivePanel?: boolean;

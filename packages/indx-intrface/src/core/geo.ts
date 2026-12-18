@@ -48,5 +48,9 @@ export function circleView(center: GeoPoint, meters: number, width: number, heig
   const c = worldPixel(center, z);
   const left = c.x - width / 2, top = c.y - height / 2;
   const at = (p: GeoPoint) => { const w = worldPixel(p, z); return { x: w.x - left, y: w.y - top }; };
-  return { z, radius, at };
+  // What the drawing shows, a little wider, as latitudes and longitudes: which shapes to draw.
+  const m = metresPerPixel(center.latitude, z) * 1.2;
+  const dLat = (height / 2) * m / 111_320, dLon = (width / 2) * m / (111_320 * Math.cos(center.latitude * Math.PI / 180));
+  const bounds = { south: center.latitude - dLat, west: center.longitude - dLon, north: center.latitude + dLat, east: center.longitude + dLon };
+  return { z, radius, at, bounds };
 }

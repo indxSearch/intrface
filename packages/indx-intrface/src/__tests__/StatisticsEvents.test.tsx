@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { SearchProvider, useSearchContext } from '../context/SearchContext';
 import { server } from './mocks/server';
 import { SEARCH_RESPONSE } from './mocks/fixtures';
+import { lookupJson } from './mocks/lookup';
 
 // What the page tells the dataset's statistics: a session per page load on every search, and
 // the chosen result through selectResult, carrying the queryId of the search it came from.
@@ -232,7 +233,7 @@ describe('text keys', () => {
       http.post(`${DS_BASE}/search`, () => HttpResponse.json(TEXT_KEYED, { headers: { 'Indx-Query-Id': 'q-t' } })),
       http.post(`${DS_BASE}/documents/lookup`, async ({ request }) => {
         looked = await request.json();
-        return HttpResponse.json([{ id: 'sku-007', title: 'Shoe A' }, { id: 2, title: 'Shoe B' }]);
+        return lookupJson([{ id: 'sku-007', title: 'Shoe A' }, { id: 2, title: 'Shoe B' }]);
       }),
       http.post(`${DS_BASE}/events/select`, async ({ request }) => {
         selected = await request.json();

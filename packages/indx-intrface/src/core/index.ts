@@ -3,7 +3,7 @@
 // SearchProvider in the main entry; this entry imports no React and no CSS, so a Vue, Svelte or
 // plain-page integration can use it alone.
 export { createSearch } from './createSearch';
-export type { SearchController, SearchOptions, LiveSearchOptions, SearchSnapshot, SearchServerState } from './createSearch';
+export type { SearchController, SearchOptions, LiveSearchOptions, SearchSnapshot, SearchServerState, HybridSearchOption } from './createSearch';
 export { loadSearchState } from './serverState';
 export type { LoadSearchStateOptions } from './serverState';
 export { initializeDataset } from './initializeDataset';

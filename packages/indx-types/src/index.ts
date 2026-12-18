@@ -10,7 +10,7 @@ export { LoginInfo, LoginResponse, ChangePasswordRequest } from './auth.js';
 
 // Query
 export {
-  QueryProxy, MatchSetup, CandidateSetup, RankingProxy, MultiSearchQuery, SearchGroup, GroupedSearchRequest
+  QueryProxy, SortProxy, MatchSetup, CandidateSetup, RankingProxy, SearchRequest, MultiSearchQuery, SearchGroup, GroupedSearchRequest
 } from './query.js';
 
 // Filters
@@ -56,11 +56,11 @@ export { ColdVisibility, ColdWrite, ColdBatchItem, ColdBatchOutcome, ColdView } 
 export { SystemStatus, LicenseInfo } from './status.js';
 
 // Errors
-export { ParseResult, ProcessError, ProcessErrorCount } from './errors.js';
+export { ParseResult, ProcessError, ProcessErrorCount, ParseErrorDetail, ParseErrorEntry } from './errors.js';
 export { IndxProblem, IndxProblemCode } from './problem.js';
 
 // Fields
-export { FieldProxy } from './fields.js';
+export { FieldProxy, Coordinate, PositionFormat, CoordinateOrder, CoordinateSystem } from './fields.js';
 
 // Datasets
 export { DataSetListDto } from './datasets.js';

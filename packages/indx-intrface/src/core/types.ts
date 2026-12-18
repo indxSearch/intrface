@@ -39,6 +39,7 @@ export interface SearchResult {
   score: number; // The search score
   position: number; // 1-based place in the list the visitor saw; what selectResult reports
   match?: import('./highlight').MatchedWord[]; // How each query word was met in this record, per field, when a Highlight on the page asked for it (29 Nov 2026)
+  byVector?: boolean; // Found by its meaning alone, no word of the text met: a hybrid search's (Dec 2026)
 }
 
 export interface SearchState {

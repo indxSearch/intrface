@@ -10,6 +10,7 @@ import type { SearchOrAskState } from './useSearchOrAsk';
 import type { AskPicks } from './useAsk';
 import { useFilterSuggestion } from './useFilterSuggestion';
 import { keyBody, recordKey } from '../utils/keys';
+import { recordsOfLookup } from '../core/lookup';
 
 export interface SearchResultMeta {
   result: SearchResultData;
@@ -185,7 +186,7 @@ function usePickedDocuments(picks: AskPicks | null) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(keys),
         });
-        const list = res.ok ? await res.json() as unknown[] : [];
+        const list = res.ok ? recordsOfLookup(await res.json()) : [];
         if (!gone) setDocs(new Map(keys.map((k, i) => [k, list[i]])));
       } catch {
         if (!gone) setDocs(new Map());

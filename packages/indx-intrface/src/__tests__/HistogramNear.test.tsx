@@ -132,6 +132,44 @@ describe('NearFilterPanel', () => {
     expect(screen.getByText('Within 5 km of you')).toBeTruthy();
   });
 
+  it('draws the water as one even-odd path, so an island inside the sea stays land', async () => {
+    const sea: [number, number][] = [[59.80, 10.60], [59.80, 10.90], [60.00, 10.90], [60.00, 10.60]];
+    const island: [number, number][] = [[59.90, 10.74], [59.90, 10.76], [59.92, 10.76], [59.92, 10.74]];
+    const { container } = render(
+      <SearchProvider url="http://localhost" team="team" dataset="test" preAuthenticatedToken="t" allowEmptySearch>
+        <NearFilterPanel field="location" label="Near" places={[OSLO]} myLocation={false} outline={{ water: [sea, island] }} />
+      </SearchProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Oslo' }));
+    await waitFor(() => expect(container.querySelector('[data-slot="near-map"]')).toBeTruthy());
+    const paths = container.querySelectorAll('[data-slot="near-map"] path');
+    expect(paths.length).toBe(1);
+    expect(paths[0].getAttribute('fill-rule')).toBe('evenodd');
+    expect(paths[0].getAttribute('d')!.match(/M/g)!.length).toBe(2);
+  });
+
+  it('draws Natural Earth\'s land under the circle by default, and nothing with outline={false}', async () => {
+    for (const outline of [undefined, false] as const) {
+      const { container, unmount } = render(
+        <SearchProvider url="http://localhost" team="team" dataset="test" preAuthenticatedToken="t" allowEmptySearch>
+          <NearFilterPanel field="location" label="Near" places={[OSLO]} myLocation={false} outline={outline} />
+        </SearchProvider>,
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Oslo' }));
+      await waitFor(() => expect(container.querySelector('[data-slot="near-map"]')).toBeTruthy());
+      if (outline === false) {
+        expect(container.querySelectorAll('[data-slot="near-map"] path').length).toBe(0);
+      } else {
+        // The view as water, and the land around the Oslofjord as holes in it.
+        await waitFor(() => expect(container.querySelector('[data-slot="near-map"] path')).toBeTruthy());
+        const d = container.querySelector('[data-slot="near-map"] path')!.getAttribute('d')!;
+        expect(d.startsWith('M-2,-2')).toBe(true);
+        expect(d.match(/M/g)!.length).toBeGreaterThan(1);
+      }
+      unmount();
+    }
+  });
+
   it('a field without its two numbers filterable says so', async () => {
     render(
       <SearchProvider url="http://localhost" team="team" dataset="test" preAuthenticatedToken="t" allowEmptySearch>

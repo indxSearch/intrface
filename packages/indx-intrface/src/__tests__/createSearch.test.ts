@@ -70,10 +70,10 @@ describe('createSearch, without a framework', () => {
     }
   });
 
-  // A sort the visitor chose leaves the dataset's boost rules out, which would order the list
-  // before the field; the reranker and the bury rules stay (without the reranker a Bm25f search
-  // sorts only the page). The page's own order (defaultSort) leaves the rules on (1 Dec 2026).
-  it("the visitor's sort leaves the boost rules out", async () => {
+  // A sort the visitor chose is the order of what the search counted, and the dataset's rules only
+  // break its ties (server 2.1, 10 Dec 2026): the page's ranking goes as it is, with no
+  // boostRules false. Sent as sortBy and sortAscending, which every 2.0 server reads.
+  it("the visitor's sort is sent with the page's ranking as it is", async () => {
     const sent = recordSearches();
     const search = open({ enableFacets: false, ranking: { share: 0.3 } });
     search.start();
@@ -89,8 +89,8 @@ describe('createSearch, without a framework', () => {
     const body = sent.at(-1);
     expect(body.sortBy).toBe('price');
     expect(body.sortAscending).toBe(true);
-    expect(body.ranking).toEqual({ share: 0.3, boostRules: false });
-    expect(body.ranking.buryRules).toBeUndefined();
+    expect(body.sort).toBeUndefined();
+    expect(body.ranking).toEqual({ share: 0.3 });
 
     sent.length = 0;
     search.setSort(null, true);
@@ -99,7 +99,9 @@ describe('createSearch, without a framework', () => {
     expect(sent.at(-1).ranking).toEqual({ share: 0.3 });
   });
 
-  it("the page's own order is sent within relevance, until the visitor chooses one", async () => {
+  // The page's own order is the owner's tie-break inside relevance, ranking.tieBreak, never sortBy,
+  // which is the visitor's: under a sort the visitor chose it breaks that sort's ties.
+  it("the page's own order is the search's tie-break, also under the visitor's sort", async () => {
     const sent = recordSearches();
     const search = open({ enableFacets: false, defaultSort: { field: 'price', ascending: false } });
     search.start();
@@ -107,17 +109,25 @@ describe('createSearch, without a framework', () => {
     search.setQuery('shoe');
     await until(search, () => search.getSnapshot().state.results !== null);
     const page = sent.at(-1);
-    expect(page.sortBy).toBe('price');
-    expect(page.sortAscending).toBe(false);
-    expect(page.ranking?.rerank).toBeUndefined();
-    expect(page.ranking?.boostRules).toBeUndefined();
+    expect(page.sortBy).toBeUndefined();
+    expect(page.ranking).toEqual({ tieBreak: { field: 'price', ascending: false } });
     expect(search.getSnapshot().state.sortBy).toBeUndefined(); // not shown as the visitor's
 
     sent.length = 0;
-    search.setSort('price', true);
+    search.setSort('year', true);
     await until(search, () => !search.getSnapshot().state.isLoading && sent.length > 0);
-    expect(sent.at(-1).sortAscending).toBe(true);
-    expect(sent.at(-1).ranking).toEqual({ boostRules: false });
+    expect(sent.at(-1).sortBy).toBe('year');
+    expect(sent.at(-1).ranking).toEqual({ tieBreak: { field: 'price', ascending: false } });
+  });
+
+  it("a tie-break in the page's ranking wins over defaultSort", async () => {
+    const sent = recordSearches();
+    const search = open({ enableFacets: false, defaultSort: { field: 'price', ascending: false }, ranking: { tieBreak: {} } });
+    search.start();
+    await until(search, () => !search.getSnapshot().isFetchingInitial);
+    search.setQuery('shoe');
+    await until(search, () => search.getSnapshot().state.results !== null);
+    expect(sent.at(-1).ranking).toEqual({ tieBreak: {} });
   });
 
   it('a cleared field drops what is on its way and suppresses the results', async () => {

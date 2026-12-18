@@ -141,8 +141,8 @@ describe('a search page with no framework', () => {
     const sort = root.querySelector('select')!;
     sort.value = 'price:desc';
     sort.dispatchEvent(new Event('change', { bubbles: true }));
-    await until(() => sent.some(b => b.sortBy === 'price'));
-    expect(sent.at(-1)).toMatchObject({ sortBy: 'price', sortAscending: false });
+    await until(() => sent.some(b => b.sort?.field === 'price'));
+    expect(sent.at(-1)).toMatchObject({ sort: { field: 'price', ascending: false } });
     expect(sort.value).toBe('price:desc');
   });
 

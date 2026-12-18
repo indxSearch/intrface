@@ -6,6 +6,7 @@ import { SearchProvider, useSearchContext } from '../context/SearchContext';
 import { useVectorSearch } from '../hooks/useVectorSearch';
 import { useHybridSearch } from '../hooks/useHybridSearch';
 import { server } from './mocks/server';
+import { lookupJson } from './mocks/lookup';
 
 const DS = 'http://localhost/api/teams/team/datasets/test';
 
@@ -30,7 +31,7 @@ describe.each([
       }),
       http.post(`${DS}/documents/lookup`, async ({ request }) => {
         const keys = await request.json() as number[];
-        return HttpResponse.json(keys.map(k => ({ id: k })));
+        return lookupJson(keys.map(k => ({ id: k })));
       }),
     );
     let releaseFirst!: (vector: number[]) => void;
@@ -47,6 +48,8 @@ describe.each([
     await act(async () => { await result.current.search('second'); });
     expect(result.current.error).toBeUndefined();
     expect(result.current.results?.[0].documentKey).toBe(2);
+    // The lookup sends the record as JSON text; the result holds the record, as a search's does.
+    expect(result.current.results?.[0].document).toEqual({ id: 2 });
 
     await act(async () => {
       releaseFirst([1]);

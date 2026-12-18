@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.1.0
+
+### Minor Changes
+
+- 4cf325c: Hybrid search on the page. Give `SearchProvider` a `hybrid` option with your `embed` function, and the page searches by text and meaning together, merged on the server: the records holding every word first and the closest by meaning below (`wordsFirst`), or the two woven together (`merge: 'mixed'`). Results, highlights, facets, filters, paging and the assistant all read the merged list, and a result found by meaning alone has `byVector`. `field` is needed only when the dataset has more than one Embeddable field. Needs Indx server 2.1. `useHybridSearch` is deprecated in favour of it. The types add `SearchRequest` (a search with `vector`, `embeddingField` and `merge`), which `MultiSearchQuery` extends, and `merge` to `HybridQueryProxy`.
+- af5c47a: A failed `analyze`, `load` or `replace` says which record of the file could not be read, and where. `IndxProblem` adds `unrecoverableErrors` and `recoverableErrors` (`ParseErrorEntry`, each with a `ParseErrorDetail`: the record, the line and byte inside it, the kind of fault, whether it was repaired, and a short excerpt), their counts, and `repairedRecords`. `ParseResult` adds `lineNumber`. Needs an Indx server that sends them; an older one leaves them out.
+- Types for Indx server 2.1. `FieldProxy` marks a field as a position: `positionName` and `coordinate`, with `positionFormat`, `coordinateOrder`, `coordinateSystem` and `keepZero` when the values need them. `SortProxy` sorts by a field or by distance from a place (`position`, `latitude`, `longitude`, `precisionMeter`). `QueryProxy.subject` says who searches, sent in the body. `VectorQueryProxy.searchWidth` widens a vector search.
+- A sort the visitor picks no longer turns the dataset's boost rules off. On Indx server 2.1 and later a picked sort orders every matching record and the rules only break its ties, so intrface sends the page's ranking as it is. `defaultSort` is now sent as the search's tie-break (`ranking.tieBreak`): it orders equally good matches and an empty search, also under a sort the visitor picked. With an older server, use intrface 4.0.2: there a picked sort is beaten by the boost rules again, and `defaultSort` is not applied. The types add `ranking.tieBreak` and `SortProxy`.
+
 ## 4.0.0
 
 ### Major Changes
@@ -120,7 +129,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.0.0] - 2026-08-25
 
-First stable release of the v2 line, targeting IndxCloudApi v2 (IndxSearchLib v5).
+First stable release of the v2 line, targeting IndxCloudApi v2 (Indx v5).
 (Consolidates the unpublished 2026-05-12 draft and the `2.0.0-alpha.20260617`
 pre-release that shipped under the `next` tag.)
 

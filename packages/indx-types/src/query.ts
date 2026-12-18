@@ -62,10 +62,29 @@ export interface RankingProxy {
   boosts?: BoostProxy[] | null;
   buries?: BuryProxy[] | null;
   /** false leaves the dataset's stored boost rules out of this search; left out, they apply. The
-   * search's own `boosts` apply either way. For a sort the visitor chose. */
+   * search's own `boosts` apply either way. For a preview without the rules; a sort needs no such
+   * thing, the rules only break its ties. */
   boostRules?: boolean | null;
   /** false leaves the dataset's stored bury rules out of this search; left out, they apply. */
   buryRules?: boolean | null;
+  /** The owner's tie-break, e.g. `{ field: 'year', ascending: false }`: orders the equally
+   * relevant records. A dataset may set it in its query parameters; `{}` turns that off. */
+  tieBreak?: SortProxy | null;
+}
+
+/** A sort: `field` for a field's value, or `position` with `latitude` and `longitude` for the
+ * distance (the nearest first), never both. As `sort` the sort a user picks: the records the search
+ * counts, every one by it. As `ranking.tieBreak` the owner's: inside the tiers of relevance. One
+ * with neither is none, which turns a dataset's tie-break off. */
+export interface SortProxy {
+  field?: string | null;
+  /** With `field`: the smallest first (true, the default) or the largest. */
+  ascending?: boolean;
+  position?: string | null;
+  latitude?: number;
+  longitude?: number;
+  /** With `position`: the step in metres the distances are taken in; 0 none. */
+  precisionMeter?: number;
 }
 
 /** A search, as `POST .../search` takes it (6.0). */
@@ -109,8 +128,14 @@ export interface QueryProxy {
   /** A range on a facet, by field: a filter expression on that field alone (`publishedYear >= 2010`),
    * the field Facetable and Filterable. Its facet and facetStats are counted without it. */
   facetRanges?: Record<string, string> | null;
-  sortAscending?: boolean;
+  /** The sort a user picks: a Sortable field's value, or the distance from a point to a position.
+   * Relevance decides which records are in the list, this their order. Null or absent is the
+   * ranking. Not with `sortBy`. */
+  sort?: SortProxy | null;
+  /** The short form of `sort: { field }`: the field the records are sorted by. Not with `sort`. */
   sortBy?: string | null;
+  /** With `sortBy`: the smallest first when true; false, the default, the largest. */
+  sortAscending?: boolean;
   timeOutLimitMilliseconds?: number;
   filter?: FilterProxy | null;
   /** A filter expression, ANDed with `filter` when both are given. */
@@ -119,11 +144,27 @@ export interface QueryProxy {
   logPrefix?: string | null;
   /** The result then also says how well it explains the text: a {@link QueryFitResult}. */
   measureFit?: boolean;
+  /** Who searches, as the shop names them: a person or a customer account (a hash, a customer
+   * number). Stored with the search in the statistics; send the same on select and convert.
+   * Left out: anonymous. In the body, not the address, which access logs keep. */
+  subject?: string | null;
+}
+
+/** The body of `POST .../search`: a search, and with a `vector` a hybrid search (server 2.1), the
+ * text search and the records nearest by meaning merged, answered as a search with a `hybrid` part. */
+export interface SearchRequest extends QueryProxy {
+  /** The text's vector, from the model the records' vectors were made with. */
+  vector?: number[] | null;
+  /** The Embeddable field the records' vectors are in. Left out: the dataset's only one. */
+  embeddingField?: string | null;
+  /** How the lists are merged: `wordsFirst` (left out) or `mixed`. */
+  merge?: 'wordsFirst' | 'mixed';
 }
 
 /** One search of `POST .../search/multi`: a search that may say for itself how it goes into the
- * statistics, over the query string's `?count=`, `?source=` and `?session=`. */
-export interface MultiSearchQuery extends QueryProxy {
+ * statistics, over the query string's `?count=`, `?source=` and `?session=`. With a `vector` it is a
+ * hybrid search, as {@link SearchRequest}. */
+export interface MultiSearchQuery extends SearchRequest {
   /** Whether this search is a visitor's; left out: the query string's. */
   count?: boolean | null;
   source?: string | null;

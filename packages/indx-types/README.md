@@ -18,7 +18,7 @@ npm install @indxsearch/types
 
 ## Version Compatibility
 
-`@indxsearch/types` 4.x describes the API of **Indx 2.0** and later (IndxSearchLib 6). It was `@indxsearch/indx-types` until 4.0; the types are the same, only the name changed.
+`@indxsearch/types` 4.x describes the API of **Indx 2.0** and later (Indx 6). It was `@indxsearch/indx-types` until 4.0; the types are the same, only the name changed.
 
 ## Usage
 

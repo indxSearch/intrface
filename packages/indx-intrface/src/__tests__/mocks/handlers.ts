@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { DOCUMENTS, FACETS, SEARCH_RESPONSE } from './fixtures';
+import { lookupJson } from './lookup';
 
 const BASE = 'http://localhost';
 const TEAM = 'team';
@@ -42,7 +43,7 @@ export const handlers = [
 
   // Document fetch
   http.post(`${DS_BASE}/documents/lookup`, () =>
-    HttpResponse.json(DOCUMENTS)),
+    lookupJson(DOCUMENTS)),
 
   // Filter proxy builders. The returned hashString encodes the request so tests
   // can assert the AND/OR shape of the combined filter, e.g.

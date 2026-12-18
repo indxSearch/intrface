@@ -17,6 +17,7 @@ import { SearchInput } from '../components/SearchInput';
 import { SearchResults } from '../components/SearchResults';
 import { nextOffer, triggers, DEFAULT_THRESHOLDS } from '../utils/searchOrAsk';
 import { server } from './mocks/server';
+import { lookupJson } from './mocks/lookup';
 
 // Outside the looks' blocks below, Indx's.
 const AskPanel = IndxAskPanel, AskOffer = IndxAskOffer, QuickAnswer = IndxQuickAnswer;
@@ -592,7 +593,7 @@ describe('AskPanel', () => {
       http.post('http://localhost/api/teams/team/datasets/test/search', () =>
         HttpResponse.json({ records: [{ documentKey: 1, score: 9 }], facets: {}, isFallback: true })),
       http.post('http://localhost/api/teams/team/datasets/test/documents/lookup', async ({ request }) =>
-        HttpResponse.json((await request.json() as number[]).map(k => ({ id: k, title: k === 11 ? 'Carol' : `Hit ${k}` })))),
+        lookupJson((await request.json() as number[]).map(k => ({ id: k, title: k === 11 ? 'Carol' : `Hit ${k}` })))),
       http.post(`${SOA}/ask`, () => sse([
         ['picks', { picks: [{ n: 1, documentKey: 11, title: 'Carol', why: 'Two women in love' }], search: null }],
         ['text', { delta: 'Carol [1].' }], ['done', {}],

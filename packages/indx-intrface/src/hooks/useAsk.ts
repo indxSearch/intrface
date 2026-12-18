@@ -114,7 +114,9 @@ export function useAsk() {
       const res = await authenticatedFetch(`${url}/api/teams/${team}/datasets/${dataset}/search-or-ask/ask${statisticsParams(ctxRef.current)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-        body: JSON.stringify({ question: q, ...(history.length ? { history } : {}), ...(options.proactive ? { proactive: true } : {}) }),
+        body: JSON.stringify({ question: q, ...(history.length ? { history } : {}), ...(options.proactive ? { proactive: true } : {}),
+          // The same vector and merge as the page's hybrid search: the answer is written from that list.
+          ...(await ctxRef.current.hybridOf?.(q)) }),
         signal: controller.signal,
       });
       if (res.status === 429) {

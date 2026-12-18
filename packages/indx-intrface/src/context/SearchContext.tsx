@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState, useSync
 import type { SearchMode } from '@indxsearch/types';
 import type { MatchSetup, CandidateSetup, RankingProxy } from '@indxsearch/types';
 import type { SearchErrorInfo } from './searchError';
-import { createSearch, type SearchController, type SearchServerState, type SectionQuery, type SectionAnswer } from '../core/createSearch';
+import { createSearch, type SearchController, type SearchServerState, type SectionQuery, type SectionAnswer, type HybridSearchOption } from '../core/createSearch';
 import { connectRouting, type RoutingOptions, type SearchRoute } from '../core/routing';
 import type {
   AskPicks,
@@ -101,6 +101,9 @@ export interface SearchContextType {
   /** A field's values counted in the visitor's search, for a panel whose values are on demand. */
   searchFacetValuesInSearch?: (field: string, text: string, rows: number) => Promise<{ values: FacetValueHit[]; fallback: boolean } | null>;
   searchSections?: (sections: SectionQuery[]) => Promise<Record<string, SectionAnswer> | null>; // The page's sections in one search/groups call (SearchSections)
+  /** With the provider's `hybrid`: the text's vector and merge as the page's search sends them, for
+   *  Search or ask's intent and ask to read the same list. Null otherwise. */
+  hybridOf?: (text: string) => Promise<{ vector: number[]; merge: 'wordsFirst' | 'mixed' } | null>;
 }
 
 // Create the search context
@@ -124,9 +127,9 @@ export interface SearchProviderProps {
   match?: MatchSetup; // Until 6.0 parts of initialCoverageSetup
   candidates?: CandidateSetup; // Until 6.0 coverageDepth (now maxCandidates) and includePatternMatches (now fallback)
   ranking?: RankingProxy;
-  /** The page's own order, within relevance: the reranker and the boost rules first, the field
-   *  breaking their ties. Sent while the visitor has chosen none (setSort), which is the field's
-   *  order alone. Read when the search is made (1 Dec 2026). */
+  /** The page's own order, inside relevance: it orders the equally good matches and an empty
+   *  search, as the search's tie-break (ranking.tieBreak, server 2.1), also under a sort the
+   *  visitor chose (setSort). Read when the search is made (1 Dec 2026). */
   defaultSort?: { field: string; ascending: boolean };
   enableDebugLogs?: boolean;
   preAuthenticatedToken?: string; // Bearer token used for all requests
@@ -134,6 +137,9 @@ export interface SearchProviderProps {
   /** The page's language for the statistics, a BCP 47 tag ("nb-NO"). Absent, the document's `lang`, else the browser's. */
   locale?: string;
   count?: boolean; // false: searches and selects from here are stored but not counted (a test page, an agent)
+  /** Who searches, as the shop names them: a person or a customer account (a hash, a customer
+   *  number), sent with every search, select and conversion. Left out: anonymous. */
+  subject?: string;
   /** The text to search for what is typed, when it is not the typed text itself: the field keeps
    *  showing what the visitor typed, and the search runs on this ("help me find the movie about the
    *  green ogre" searching "green ogre"). Called on every
@@ -153,6 +159,12 @@ export interface SearchProviderProps {
    *  records are its variants (30 Nov 2026; InstantSearch's distinct). The count and the facets are
    *  still of every record. */
   distinct?: string | string[];
+  /** Search by text and meaning together (server 2.1): `field` the Embeddable field, `embed` the
+   *  text's vector from the model the records were embedded with, `merge` 'wordsFirst' (default: the
+   *  records holding every word first, the nearest by meaning below) or 'mixed' (the two fused by
+   *  rank). The page's search, Search or ask's judge and its answers then read the merged list; a
+   *  result found by meaning alone has `byVector`. */
+  hybrid?: HybridSearchOption;
 }
 
 /**
@@ -180,12 +192,14 @@ export const SearchProvider: React.FC<SearchProviderProps> = ({
   source,
   locale,
   count = true,
+  subject,
   searchTextOf,
   routing,
   serverState,
   distinct,
+  hybrid,
 }) => {
-  const live = { allowEmptySearch, facetDebounceDelayMillis, facetTiming, enableDebugLogs, preAuthenticatedToken, source, locale, count, searchTextOf };
+  const live = { allowEmptySearch, facetDebounceDelayMillis, facetTiming, enableDebugLogs, preAuthenticatedToken, source, locale, count, subject, searchTextOf, hybrid };
   const make = () => createSearch({ url, team, dataset, maxResults, enableFacets, mode, match, candidates, ranking, defaultSort, serverState, distinct, ...live });
   const [search, setSearch] = useState<SearchController>(make);
   let controller = search;
@@ -271,6 +285,7 @@ export const SearchProvider: React.FC<SearchProviderProps> = ({
     searchFacetValues: controller.searchFacetValues,
     searchFacetValuesInSearch: controller.searchFacetValuesInSearch,
     searchSections: controller.searchSections,
+    hybridOf: controller.hybridOf,
   }), [controller, snapshot, searchText, authenticatedFetch, allowEmptySearch, url, team, dataset, source, count]);
 
   return <SearchContext.Provider value={value}>{children}</SearchContext.Provider>;

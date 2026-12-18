@@ -1,5 +1,28 @@
 # Changelog
 
+## 4.1.0
+
+### Minor Changes
+
+- 4cf325c: Hybrid search on the page. Give `SearchProvider` a `hybrid` option with your `embed` function, and the page searches by text and meaning together, merged on the server: the records holding every word first and the closest by meaning below (`wordsFirst`), or the two woven together (`merge: 'mixed'`). Results, highlights, facets, filters, paging and the assistant all read the merged list, and a result found by meaning alone has `byVector`. `field` is needed only when the dataset has more than one Embeddable field. Needs Indx server 2.1. `useHybridSearch` is deprecated in favour of it. The types add `SearchRequest` (a search with `vector`, `embeddingField` and `merge`), which `MultiSearchQuery` extends, and `merge` to `HybridQueryProxy`.
+- caa89a4: NearFilterPanel draws land and water under its circle by default: Natural Earth's coast and lakes at 1:50m (public domain), shipped in the package and loaded the first time a map is drawn. A page's own `outline` still wins, and `outline={false}` leaves the circle and the results alone. An island in an `outline`'s water is now drawn as land: the rings are one shape, filled even-odd, so a ring inside another is a hole in it.
+- A sort the visitor picks no longer turns the dataset's boost rules off. On Indx server 2.1 and later a picked sort orders every matching record and the rules only break its ties, so intrface sends the page's ranking as it is. `defaultSort` is now sent as the search's tie-break (`ranking.tieBreak`): it orders equally good matches and an empty search, also under a sort the visitor picked. With an older server, use intrface 4.0.2: there a picked sort is beaten by the boost rules again, and `defaultSort` is not applied. The types add `ranking.tieBreak` and `SortProxy`.
+- `subject` on `SearchProvider` (and `createSearch`) says who is searching, for the statistics and personalised boosting. It is sent in the body of every search, select and conversion, never in the address. Needs Indx server 2.1.
+
+### Patch Changes
+
+- Updated dependencies [4cf325c]
+- Updated dependencies [af5c47a]
+- Updated dependencies
+- Updated dependencies
+  - @indxsearch/types@4.1.0
+
+## 4.0.2
+
+### Patch Changes
+
+- 4c5b77e: The agent's picks no longer crash a page that highlights them. Their records reached the page as JSON text, and a `Highlight` or `Snippet` on a pick failed with "Cannot use 'in' operator". Results from `useVectorSearch` and `useHybridSearch`, and from a search against a server before 6.0, now hold the record itself too, as every other result does.
+
 ## 4.0.1
 
 ### Patch Changes
@@ -467,7 +490,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.0.0] - 2026-08-25
 
-First stable release of the v3 line, for IndxCloudApi v2 (IndxSearchLib v5).
+First stable release of the v3 line, for IndxCloudApi v2 (Indx v5).
 (Supersedes `3.0.0-alpha.20260617`, previously published under the `next` tag.)
 
 ### Changed

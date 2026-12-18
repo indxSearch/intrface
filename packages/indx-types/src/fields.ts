@@ -37,4 +37,21 @@ export interface FieldProxy {
   /** From how many letters the word being typed matches the start of a longer word in this
    * field; null takes the search's match.typingPrefixFrom. */
   typingPrefixFrom?: number | null;
+  /** The name of the position the field holds a part of; '' takes it out, null leaves it. */
+  positionName?: string | null;
+  /** Which part of positionName: 'Latitude', 'Longitude', or 'Point' for the whole point in one field. */
+  coordinate?: Coordinate | null;
+  /** How a point field is written; null or 'Auto' finds it from the values. */
+  positionFormat?: PositionFormat | null;
+  /** Which number of a point field comes first; null or 'Auto' finds it, or takes the format's convention. */
+  coordinateOrder?: CoordinateOrder | null;
+  /** The coordinate system; null or 'Auto' is degrees. */
+  coordinateSystem?: CoordinateSystem | null;
+  /** Whether 0 and 0 are a position (false by default: a record with them has none). */
+  keepZero?: boolean | null;
 }
+
+export type Coordinate = 'Latitude' | 'Longitude' | 'Point';
+export type PositionFormat = 'Auto' | 'Fields' | 'Text' | 'Array' | 'Wkt';
+export type CoordinateOrder = 'Auto' | 'LatLon' | 'LonLat';
+export type CoordinateSystem = 'Auto' | 'Wgs84' | 'Euref89' | 'Euref89Utm32' | 'Euref89Utm33' | 'Euref89Utm35';

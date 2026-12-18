@@ -32,6 +32,22 @@ import {
   type SearchState,
   type ValueMatch,
 } from './types';
+import { recordsOfLookup } from './lookup';
+
+/** Hybrid search (Dec 2026): the page's searches carry the text's vector to the server's `search`, the text
+ *  search and the records nearest by meaning merged on the server, answered as a search is. */
+export interface HybridSearchOption {
+  /** The Embeddable field the records' vectors are in. Left out: the dataset's only one, which the
+   *  server finds; named only when the dataset has several. */
+  field?: string;
+  /** The text's vector, from the model the records were embedded with. Called once per text (the
+   *  answer is kept); a failure searches by the text alone. */
+  embed: (text: string) => Promise<number[]>;
+  /** `wordsFirst` (default): the records holding every word first, the nearest by meaning below them;
+   *  for search as you type, where visitors name what they want. `mixed`: the two lists woven
+   *  together, so meaning can come above the words; for descriptions and questions. */
+  merge?: 'wordsFirst' | 'mixed';
+}
 
 /** The options a search may change while it runs (an adapter passes its props on every render). */
 export interface LiveSearchOptions {
@@ -50,8 +66,14 @@ export interface LiveSearchOptions {
   locale?: string;
   /** false: searches and selects from here are stored but not counted (a test page, an agent). */
   count?: boolean;
+  /** Who searches, as the shop names them: a person or a customer account (a hash, a customer
+   *  number), sent with every search, select and conversion. Left out: anonymous. */
+  subject?: string;
   /** The text to search for what is typed, when it is not the typed text itself. */
   searchTextOf?: (typed: string) => string;
+  /** Search by text and meaning together (server 2.1): see `HybridSearchOption`. A change of its
+   *  field or merge searches again; leaving it out searches by the text alone. */
+  hybrid?: HybridSearchOption;
 }
 
 export interface SearchOptions extends LiveSearchOptions {
@@ -70,10 +92,10 @@ export interface SearchOptions extends LiveSearchOptions {
   match?: MatchSetup;
   candidates?: CandidateSetup;
   ranking?: RankingProxy;
-  /** The page's own order, a field and a direction: within relevance, the reranker and the
-   *  dataset's boost rules deciding first and the field breaking their ties. Sent while the visitor
-   *  has chosen no order of their own (setSort), and not shown as one. Fixed for the search's life
-   *  (1 Dec 2026). */
+  /** The page's own order, a field and a direction: inside relevance, ordering the equally good
+   *  matches ("among them, the newest first"), and an empty search. Sent as the search's tie-break
+   *  (ranking.tieBreak, server 2.1), also under a sort the visitor chose, and not shown as one.
+   *  Fixed for the search's life (1 Dec 2026). */
   defaultSort?: { field: string; ascending: boolean };
   /** The search as the server left it (loadSearchState, 29 Nov 2026): the page starts from it, with
    *  its results, facets and fields, and asks the server nothing until the visitor changes something.
@@ -157,10 +179,10 @@ export interface SearchController {
   resetRangeFilter(field: string, isUserAction?: boolean): void;
   toggleBucketFilter(field: string, range: NumericRange, exclusive?: boolean): void;
   resetBucketFilter(field: string, range?: NumericRange, isUserAction?: boolean): void;
-  /** The order the visitor chose ("Price: low to high"), null for none: the matching records by the
-   *  field, the nearest typo level and the closest matches first. The dataset's boost rules are left
-   *  out while it holds (ranking.boostRules false), since they would order the list before the
-   *  field; the bury rules stay. A page's own order is `defaultSort` (1 Dec 2026). */
+  /** The order the visitor chose ("Price: low to high"), null for none: every record the search
+   *  counted by the field, the weaker matches (a typo away, the fallback) below them, each sorted
+   *  alike. The dataset's boost and bury rules break its ties (server 2.1). A page's own order is
+   *  `defaultSort`. */
   setSort(field: string | null, ascending: boolean): void;
   /** Chooses a path in a hierarchy (`fields`, its levels from the top): each level is filtered to
    *  its value and the levels below it cleared. An empty path clears the hierarchy. */
@@ -195,6 +217,10 @@ export interface SearchController {
   setAgentMarking(on: boolean): void;
   showPicks(picks: AskPicks | null): void;
   searchAsTyped(): void;
+  /** With `hybrid` set: the text's vector and the merge, as the page's search sends them, for the
+   *  other calls that should read the same list (Search or ask's intent and ask). Null without
+   *  `hybrid`, for an empty text, or when the embedding failed. */
+  hybridOf(text: string): Promise<{ vector: number[]; merge: 'wordsFirst' | 'mixed' } | null>;
 }
 
 /**
@@ -259,6 +285,8 @@ interface Seen {
   minimumScore: number;
   debounceDelay: number | undefined;
   page: number;
+  /** The hybrid field and merge, '' without. */
+  hybrid: string;
 }
 
 export function createSearch(options: SearchOptions): SearchController {
@@ -455,6 +483,34 @@ export function createSearch(options: SearchOptions): SearchController {
   let lastQueryText = '';
   let lastRangeBoundsQuery = '';
 
+  // ---- Hybrid: the text's vector ----------------------------------------------------------------
+
+  /** The vectors asked for, by field and text: a keystroke typed back, intent and ask on the same
+   *  text, ask for nothing twice. A failed one is forgotten, so the next search tries again. */
+  const vectors = new Map<string, Promise<number[]>>();
+  function vectorOf(text: string): Promise<number[]> | null {
+    const hybrid = live.hybrid;
+    if (!hybrid || text.trim() === '') return null;
+    const key = `${hybrid.field}\u0000${text}`;
+    let vector = vectors.get(key);
+    if (!vector) {
+      if (vectors.size >= 500) vectors.delete(vectors.keys().next().value!);
+      vector = Promise.resolve().then(() => hybrid.embed(text));
+      vector.catch(() => vectors.delete(key));
+      vectors.set(key, vector);
+    }
+    return vector;
+  }
+  async function hybridOf(text: string): Promise<{ vector: number[]; merge: 'wordsFirst' | 'mixed' } | null> {
+    const merge = live.hybrid?.merge ?? 'wordsFirst';
+    try {
+      const vector = await vectorOf(text);
+      return vector && vector.length > 0 ? { vector, merge } : null;
+    } catch {
+      return null;
+    }
+  }
+
   async function performSearch({ enableFacets, pick, facetsOnly = false }: { enableFacets: boolean; pick?: FacetPick; facetsOnly?: boolean }): Promise<void> {
     if (!token) return;
     // What the search was sent with: the answer is read against it, never against later changes.
@@ -464,7 +520,7 @@ export function createSearch(options: SearchOptions): SearchController {
     const sentFixedFacetStats = fixedFacetStats;
     const sentLastQueryText = lastQueryText;
     const sentLastRangeBoundsQuery = lastRangeBoundsQuery;
-    const { allowEmptySearch, source, locale, count, enableDebugLogs } = live;
+    const { allowEmptySearch, source, locale, count, subject, enableDebugLogs } = live;
     const settings = s.searchSettings;
     const pageSize = userMaxResults;
 
@@ -538,18 +594,22 @@ export function createSearch(options: SearchOptions): SearchController {
       // A numbered page starts after the pages before it, each of the page size the visitor chose
       // (load more grows the rows from there).
       const offset = shouldFetchResults ? ((s.page ?? 1) - 1) * pageSize : 0;
-      // The visitor's order leaves the dataset's boost rules out (1 Dec 2026), which would order the
-      // list before the field. The reranker stays: without it a Bm25f search (the dataset's mode, or
-      // fields with no word lookup, neither known here) sorts only the page, by score first. The
-      // page's own order is a tie-break, sent as it is.
-      const chosen = !!s.sortBy;
-      const sort = chosen ? { field: s.sortBy!, ascending: !!s.sortAscending } : defaultSort;
+      // The visitor's order is the first key over the records the search counted (server 2.1, 10
+      // Dec 2026): boost rules cannot beat it, so they stay in and break its ties. Sent as sortBy and
+      // sortAscending, which every 2.0 server reads. The page's own order (defaultSort) is the
+      // owner's tie-break inside relevance, ranking.tieBreak, unless the page's ranking sets one.
+      const chosen = s.sortBy ? { field: s.sortBy, ascending: !!s.sortAscending } : undefined;
+      const ranking = defaultSort && settings.ranking?.tieBreak === undefined
+        ? { ...settings.ranking, tieBreak: { field: defaultSort.field, ascending: defaultSort.ascending } }
+        : settings.ranking;
       const commonBody = {
         text: query,
         mode: settings.mode,
         match: settings.match,
         candidates: settings.candidates,
-        ranking: chosen ? { ...settings.ranking, boostRules: false } : settings.ranking,
+        ranking,
+        // Who searches, in the body like the rest of the search: an address is kept in access logs.
+        ...(subject ? { subject } : {}),
       };
       const searchBody = {
         ...commonBody,
@@ -566,7 +626,7 @@ export function createSearch(options: SearchOptions): SearchController {
         // keystroke instead of a search and a documents/lookup. An older server ignores it.
         ...(shouldFetchResults ? { includeDocuments: true } : {}),
         ...(filterProxy ? { filter: filterProxy } : {}),
-        ...(sort ? { sortBy: sort.field, sortAscending: sort.ascending } : {}),
+        ...(chosen ? { sortBy: chosen.field, sortAscending: chosen.ascending } : {}),
       };
 
       if (enableDebugLogs) {
@@ -602,14 +662,24 @@ export function createSearch(options: SearchOptions): SearchController {
         searchParams.set('pickText', pick.text);
         if (pick.fallback) searchParams.set('pickFallback', 'true');
       }
-      const postSearch = (body: unknown) =>
-        authenticatedFetch(`${url}/api/teams/${team}/datasets/${dataset}/search?${searchParams}`, {
+      const postSearch = (body: unknown, route = 'search') =>
+        authenticatedFetch(`${url}/api/teams/${team}/datasets/${dataset}/${route}?${searchParams}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         });
+      // With hybrid, the list is the text search and the nearest by meaning merged on the server
+      // (a search with a vector; the field and the merge are the server's unless the page names them). Not under the visitor's sort, which orders
+      // the text's records, nor for the count and facets alone; the text alone when embedding fails.
+      const hybrid = live.hybrid;
+      const mainSearch = hybrid && shouldFetchResults && !facetsOnly && !chosen && query.trim() !== ''
+        ? hybridOf(query).then(h => h
+          ? postSearch({ ...searchBody, vector: h.vector,
+            ...(hybrid.field ? { embeddingField: hybrid.field } : {}), ...(hybrid.merge ? { merge: hybrid.merge } : {}) })
+          : postSearch(searchBody))
+        : postSearch(searchBody);
       const [searchResponse, ...sideResponses] = await Promise.all([
-        postSearch(searchBody),
+        mainSearch,
         ...sideProxies.map(proxy =>
           postSearch({
             ...commonBody,
@@ -680,7 +750,7 @@ export function createSearch(options: SearchOptions): SearchController {
           if (!jsonResponse.ok) {
             throw await IndxApiError.fromResponse('Document lookup', jsonResponse);
           }
-          documentsData = await jsonResponse.json();
+          documentsData = recordsOfLookup(await jsonResponse.json());
         }
         // The match report, in the records' order: each record's words, the fields that met them and how.
         const matches: any[] | undefined = searchData.matchReport?.matches;
@@ -689,6 +759,8 @@ export function createSearch(options: SearchOptions): SearchController {
           documentKey: records[idx].documentKey,
           ...(records[idx].key != null ? { key: records[idx].key } : {}),
           score: scores[idx],
+          // Found by its vector alone, no word of the text met (a hybrid search).
+          ...(records[idx].source === 'Vector' ? { byVector: true } : {}),
           ...(matches?.[idx]?.words ? { match: matches[idx].words.map((w: any) => ({ word: w.word, fields: w.fields ?? [] })) } : {}),
         }));
       }
@@ -882,6 +954,7 @@ export function createSearch(options: SearchOptions): SearchController {
     minimumScore: state.searchSettings.minimumScore,
     debounceDelay: state.facetDebounceDelayMillis,
     page: state.page ?? 1,
+    hybrid: live.hybrid ? `${live.hybrid.field ?? ''}\u0000${live.hybrid.merge ?? 'wordsFirst'}` : '',
   });
   let seen = read();
   let flushScheduled = false;
@@ -920,7 +993,7 @@ export function createSearch(options: SearchOptions): SearchController {
     const settingsChanged =
       now.maxResults !== was.maxResults || now.mode !== was.mode || now.refocus !== was.refocus ||
       now.match !== was.match || now.candidates !== was.candidates || now.ranking !== was.ranking ||
-      now.minimumScore !== was.minimumScore;
+      now.minimumScore !== was.minimumScore || now.hybrid !== was.hybrid;
 
     // The numbered page. Anything that makes another list goes back to the first page, in the
     // same flush, so its search is the first page's; a page alone searches for its records only,
@@ -1005,6 +1078,7 @@ export function createSearch(options: SearchOptions): SearchController {
           queryId,
           ...keyBody(recordKey(result)),
           position: result.position,
+          ...(live.subject ? { subject: live.subject } : {}),
           // The server also leaves uncounted a select on an uncounted search; saying so here
           // covers a select whose search it cannot find.
           ...(live.count ? {} : { count: false }),
@@ -1034,6 +1108,7 @@ export function createSearch(options: SearchOptions): SearchController {
           ...keyBody(documentKey),
           type: type.trim(),
           ...(opts?.quantity != null ? { quantity: opts.quantity } : {}),
+          ...(live.subject ? { subject: live.subject } : {}),
           ...(live.count ? {} : { count: false }),
         }),
       });
@@ -1460,6 +1535,7 @@ export function createSearch(options: SearchOptions): SearchController {
       notify();
       scheduleFlush();
     },
+    hybridOf,
   };
 }
 
@@ -1476,6 +1552,8 @@ function liveOptions(o: LiveSearchOptions): Live {
     source: o.source,
     locale: o.locale,
     count: o.count ?? true,
+    subject: o.subject,
     searchTextOf: o.searchTextOf,
+    hybrid: o.hybrid,
   };
 }

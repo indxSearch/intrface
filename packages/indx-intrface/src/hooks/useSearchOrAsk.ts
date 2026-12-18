@@ -236,7 +236,7 @@ export function useSearchOrAsk(options: UseSearchOrAskOptions = {}): SearchOrAsk
         const res = await authenticatedFetch(`${base}/intent`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: t, prefetch: true }),
+          body: JSON.stringify({ text: t, prefetch: true, ...(await ctxRef.current.hybridOf?.(t)) }),
         });
         if (res.status === 429) {
           const after = Number(res.headers.get('Retry-After'));
@@ -286,7 +286,7 @@ export function useSearchOrAsk(options: UseSearchOrAskOptions = {}): SearchOrAsk
         const res = await authenticatedFetch(`${base}/intent${statisticsParams(ctxRef.current)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify({ text, ...(await ctxRef.current.hybridOf?.(text)) }),
         });
         if (res.status === 429) {
           // Too many from this address, or the dataset's budget for today: stay quiet until told.

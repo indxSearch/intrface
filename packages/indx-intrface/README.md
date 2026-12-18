@@ -341,7 +341,10 @@ import { NearFilterPanel, useDistance, formatDistance } from '@indxsearch/intrfa
 ```
 
 The field is an object holding `latitude` and `longitude`, both Filterable. The panel draws the circle with
-the page's results as dots; `outline` adds water and place names under it. In a result,
+the page's results as dots, over land and water from Natural Earth's 1:50m coast and lakes (public domain,
+in the package, loaded the first time a map is drawn; clear from about 25 km). For more detail, pass your own
+`outline`: the water as rings of `[latitude, longitude]`, a ring inside another an island, and place names.
+`outline={false}` draws the circle and the dots alone. In a result,
 `useDistance(result, 'location')` gives the distance from the chosen point in kilometres, and
 `formatDistance` writes it ("850 m", "3.2 km").
 
@@ -1151,9 +1154,40 @@ await search('comfortable running shoes');
 // results: Array<{ document, documentKey, key?, score }> | null
 ```
 
+### Hybrid search on the page
+
+Give `SearchProvider` a `hybrid` option and the page searches by text and meaning together: the
+server merges its text search with the records nearest by meaning, and everything on the page reads
+the merged list as it reads a search (results, highlights, facets, filters, paging, the assistant).
+Needs Indx server 2.1 and a field marked Embeddable.
+
+```tsx
+<SearchProvider
+  url={url} team={team} dataset={dataset} preAuthenticatedToken={token}
+  hybrid={{
+    field: 'text_vec',                 // the Embeddable field
+    embed: text => myModel.embed(text), // the same model the records were embedded with
+    merge: 'wordsFirst',                   // or 'mixed'
+  }}
+>
+```
+
+- **`wordsFirst`** (default): the records holding every word first, the closest by meaning below them.
+  A name typed right, or with a typo, is never pushed down. For search as you type, where
+  visitors name what they want: titles, products, people, codes.
+- **`mixed`**: the two lists woven together by position, so a record found by meaning can come
+  above one holding the words. For descriptions and questions ("a film where toys
+  come alive").
+
+A result found by meaning alone has `byVector: true`, to mark it on the card. The text is embedded
+once (repeats are kept), and when embedding fails, or the visitor picks a sort, the page searches by
+the text alone.
+
 ### useHybridSearch
 
-Combines full-text and vector scoring via the `search/hybrid` endpoint. Same shape as `useVectorSearch`, plus an `alpha` blend factor.
+Deprecated: use `SearchProvider`'s `hybrid` option. Combines full-text and vector scoring via the
+`search/hybrid` endpoint's weighted merge, as a list of its own beside the page's search. Same
+shape as `useVectorSearch`, plus an `alpha` blend factor.
 
 ```typescript
 import { useHybridSearch } from '@indxsearch/intrface';

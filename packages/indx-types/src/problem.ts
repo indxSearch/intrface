@@ -1,4 +1,5 @@
 import { FilterExpressionErrorDetail } from './filters.js';
+import { ParseErrorEntry } from './errors.js';
 
 /**
  * Machine-readable error code carried by every Indx error response, as the `code`
@@ -81,4 +82,15 @@ export interface IndxProblem {
   errors?: string[] | FilterExpressionErrorDetail[];
   /** `invalidFilterExpression` only: the expression with a caret under the first error. */
   pointer?: string;
+  /** `loadFailed` (and `invalidArgument` from `analyze/text`) when a record of the file could
+   * not be read: the errors that stopped it, with each record's place; at most 20. */
+  unrecoverableErrors?: ParseErrorEntry[];
+  /** How many errors stopped it in all. */
+  unrecoverableErrorCount?: number;
+  /** The repairs and other warnings met before it stopped, one per kind; at most 20. */
+  recoverableErrors?: ParseErrorEntry[];
+  /** How many kinds of recoverable error in all. */
+  recoverableErrorCount?: number;
+  /** How many records were repaired (a trailing comma, a control character in a text). */
+  repairedRecords?: number;
 }

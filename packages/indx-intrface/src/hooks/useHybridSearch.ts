@@ -4,6 +4,7 @@ import type { FilterProxy } from '@indxsearch/types';
 import { IndxApiError } from '../context/IndxApiError';
 import type { EmbeddingResult } from './useVectorSearch';
 import { recordKey } from '../utils/keys';
+import { recordsOfLookup } from '../core/lookup';
 
 export interface UseHybridSearchOptions {
   fieldName: string;
@@ -13,6 +14,12 @@ export interface UseHybridSearchOptions {
   timeoutMs?: number;
 }
 
+/**
+ * The weighted merge of `search/hybrid` as a list of its own, beside the page's search.
+ * @deprecated Give `SearchProvider` a `hybrid` option instead (Dec 2026): the page's own search then
+ * merges text and meaning on the server, with the word bands kept, and its results, highlights,
+ * facets, paging and Search or ask read that list.
+ */
 export function useHybridSearch(
   embeddingFn: (text: string) => Promise<number[]>,
   options: UseHybridSearchOptions
@@ -69,7 +76,7 @@ export function useHybridSearch(
       });
 
       if (!jsonResponse.ok) throw await IndxApiError.fromResponse('GetJson', jsonResponse);
-      const documents: any[] = await jsonResponse.json();
+      const documents: any[] = recordsOfLookup(await jsonResponse.json());
       if (!current()) return;
 
       setResults(documents.map((doc, idx) => ({

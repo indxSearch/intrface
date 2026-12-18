@@ -3,6 +3,7 @@ import { useSearchContext } from '../context/SearchContext';
 import type { FilterProxy } from '@indxsearch/types';
 import { IndxApiError } from '../context/IndxApiError';
 import { recordKey } from '../utils/keys';
+import { recordsOfLookup } from '../core/lookup';
 
 export interface EmbeddingResult {
   document: any;
@@ -72,7 +73,7 @@ export function useVectorSearch(
       });
 
       if (!jsonResponse.ok) throw await IndxApiError.fromResponse('GetJson', jsonResponse);
-      const documents: any[] = await jsonResponse.json();
+      const documents: any[] = recordsOfLookup(await jsonResponse.json());
       if (!current()) return;
 
       setResults(documents.map((doc, idx) => ({

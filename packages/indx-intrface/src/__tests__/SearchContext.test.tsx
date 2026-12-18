@@ -6,6 +6,7 @@ import { SearchProvider, useSearchContext } from '../context/SearchContext';
 import { SearchMode } from '@indxsearch/types';
 import { server } from './mocks/server';
 import { DOCUMENTS, SEARCH_RESPONSE } from './mocks/fixtures';
+import { lookupJson } from './mocks/lookup';
 
 // Renders useSearchContext inside a SearchProvider.
 // Uses preAuthenticatedToken to skip the Login call in most tests.
@@ -143,7 +144,7 @@ describe('search', () => {
       }),
       http.post('http://localhost/api/teams/team/datasets/test/documents/lookup', () => {
         lookups++;
-        return HttpResponse.json(DOCUMENTS);
+        return lookupJson(DOCUMENTS);
       }),
     );
     const { result } = setup();

@@ -3,6 +3,7 @@
 // that renders its own field, filters and results imports from here and gets no styles on its page.
 // The main entry re-exports all of this beside the components, which bring systm's styles with them.
 export { SearchProvider, useSearchContext, SearchContext } from '../context/SearchContext';
+export type { HybridSearchOption } from '../core/createSearch';
 export type { SearchContextType, SearchState, NumericRange, ValueMatch, FacetValueHit, FacetPick } from '../context/SearchContext';
 export type { SearchResult as SearchResultData } from '../context/SearchContext';
 // What a server's loadSearchState gives SearchProvider's serverState (29 Nov 2026).

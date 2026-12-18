@@ -70,8 +70,11 @@ export default function NearFilterPanelPage() {
           {switcher}
           <p className={styles.note}>
             The mock provider runs no search: the list below is filtered on the page, nearest first, and the drawing's dots
-            are the page's shops. A real list over many pages cannot be sorted by distance yet. Under the drawing, the page's own
-            <code>outline</code>: the water as rings of coordinates and a few names, here the Oslofjord drawn by hand.
+            are the page's shops. A real list over many pages cannot be sorted by distance yet. Under the drawing, the land and
+            the water: by default Natural Earth's coast and lakes at 1:50m (public domain, in the package, loaded the first
+            time a map is drawn), which reads from about 25 km; or the page's own <code>outline</code>, the water as rings of
+            coordinates (a ring inside another an island) and a few names, here the Oslofjord drawn by hand;
+            or <code>outline={'{false}'}</code>, the circle and the squares alone.
           </p>
         </div>
 
@@ -87,12 +90,12 @@ export default function NearFilterPanelPage() {
             <Shops />
           </div>
           <div className={styles.demo}>
-            <h2 className={styles.heading}>Places only, other distances</h2>
+            <h2 className={styles.heading}>Places only, other distances, the default map</h2>
             <NearFilterPanel field="location" label="Near a store" places={PLACES} myLocation={false} distances={[3, 10, 30, 100]} collapsible={false} />
           </div>
           <div className={styles.demo}>
-            <h2 className={styles.heading}>No outline: the circle and the squares alone</h2>
-            <NearFilterPanel field="location" label="Near" places={PLACES} myLocation={false} collapsible={false} />
+            <h2 className={styles.heading}>outline={'{false}'}: the circle and the squares alone</h2>
+            <NearFilterPanel field="location" label="Near" places={PLACES} myLocation={false} collapsible={false} outline={false} />
           </div>
           <MockSearchProvider filterableFields={[]}>
             <div className={styles.demo}>

@@ -7,6 +7,7 @@ import { ValueFilterPanel as IndxPanel } from '../components/ValueFilterPanel';
 import { ValueFilterPanel as NeutralPanel } from '../neutral/ValueFilterPanel';
 import { isChecked } from './mocks/checked';
 import { server } from './mocks/server';
+import { lookupJson } from './mocks/lookup';
 
 vi.mock('@indxsearch/systm', () => ({
   Skeleton: () => <div data-testid="skeleton" />,
@@ -69,7 +70,7 @@ function serveScalarDataset() {
     }),
     http.post(`${DS}/documents/lookup`, async ({ request }) => {
       const keys = await request.json() as number[];
-      return HttpResponse.json(keys.map(k => DOCS.find(d => d.key === k)));
+      return lookupJson(keys.map(k => DOCS.find(d => d.key === k)));
     }),
   );
   return searchBodies;

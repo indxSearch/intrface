@@ -7,6 +7,7 @@ import { SearchResults as IndxResults, parseArrayString } from '../components/Se
 import { SearchResults as NeutralResults } from '../neutral/SearchResults';
 import { server } from './mocks/server';
 import { SEARCH_RESPONSE } from './mocks/fixtures';
+import { lookupJson } from './mocks/lookup';
 
 vi.mock('@indxsearch/systm', () => ({
   Skeleton: () => <div data-testid="skeleton" />,
@@ -69,7 +70,7 @@ function renderResults(props: Partial<React.ComponentProps<typeof IndxResults>> 
 describe('array-like strings', () => {
   it('are left untouched by default', async () => {
     server.use(http.post(`${DS}/documents/lookup`, () =>
-      HttpResponse.json([{ id: 1, title: '[Draft] Report, v2 [final]' }, { id: 2, title: 'Plain' }])));
+      lookupJson([{ id: 1, title: '[Draft] Report, v2 [final]' }, { id: 2, title: 'Plain' }])));
     renderResults();
     await idle();
     act(() => setQueryRef('report'));
@@ -80,7 +81,7 @@ describe('array-like strings', () => {
 
   it('become arrays with parseArrayStrings', async () => {
     server.use(http.post(`${DS}/documents/lookup`, () =>
-      HttpResponse.json([{ id: 1, title: "['a', 'b']" }, { id: 2, title: 'Plain' }])));
+      lookupJson([{ id: 1, title: "['a', 'b']" }, { id: 2, title: 'Plain' }])));
     renderResults({ parseArrayStrings: true });
     await idle();
     act(() => setQueryRef('ab'));
@@ -238,7 +239,7 @@ describe('the assistant\'s picks', () => {
     server.use(http.post(`${DS}/documents/lookup`, async ({ request }) => {
       const keys = await request.json() as number[];
       asked.push(keys);
-      return HttpResponse.json(keys.map(k => ({ id: k, title: k === 1 ? 'Shoe A' : 'Shoe B' })));
+      return lookupJson(keys.map(k => ({ id: k, title: k === 1 ? 'Shoe A' : 'Shoe B' })));
     }));
     let shown = 0;
     renderResults({ picks, onShowSearch: () => { shown++; } });
@@ -252,7 +253,7 @@ describe('the assistant\'s picks', () => {
 
   it('gives the list back to the search once the field changes, Clear included', async () => {
     server.use(http.post(`${DS}/documents/lookup`, async ({ request }) =>
-      HttpResponse.json((await request.json() as number[]).map(k => ({ id: k, title: k === 1 ? 'Shoe A' : 'Shoe B' })))));
+      lookupJson((await request.json() as number[]).map(k => ({ id: k, title: k === 1 ? 'Shoe A' : 'Shoe B' })))));
     renderResults({ picks });
     await screen.findByText('Picked by the assistant');
     // The picks came while the field was empty; any change to it (typing, or Clear after a question) is the search's.
@@ -262,14 +263,14 @@ describe('the assistant\'s picks', () => {
 
   it('offers all a search found when the picks came with one', async () => {
     server.use(http.post(`${DS}/documents/lookup`, async ({ request }) =>
-      HttpResponse.json((await request.json() as number[]).map(k => ({ id: k, title: `Shoe ${k}` })))));
+      lookupJson((await request.json() as number[]).map(k => ({ id: k, title: `Shoe ${k}` })))));
     renderResults({ picks: { ...picks, search: { filters: [], text: '', found: 45, more: false } }, onShowSearch: () => {} });
     await screen.findByText('Show all 45 found');
   });
 
   it('reports a pick opened against the answer, at its number', async () => {
     server.use(http.post(`${DS}/documents/lookup`, async ({ request }) =>
-      HttpResponse.json((await request.json() as number[]).map(k => ({ id: k, title: `Shoe ${k}` })))));
+      lookupJson((await request.json() as number[]).map(k => ({ id: k, title: `Shoe ${k}` })))));
     const selects: unknown[] = [];
     server.use(http.post(`${DS}/events/select`, async ({ request }) => { selects.push(await request.json()); return new HttpResponse(null, { status: 204 }); }));
     render(
